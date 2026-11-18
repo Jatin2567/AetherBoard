@@ -76,18 +76,25 @@
 
     /* Meta Table */
     .meta-box {
-      background: #f1f5f9;
+      background: #f8fafc;
       border: 1px solid #cbd5e1;
-      border-radius: 5px;
-      padding: 5px 8px;
+      border-radius: 6px;
+      padding: 6px 10px;
       margin-bottom: 8px;
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 3px 12px;
-      font-size: 7.5pt;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 4px 14px;
+      font-size: 7.6pt;
     }
-    .meta-item { display: flex; gap: 4px; }
-    .meta-label { font-weight: 700; color: #334155; }
+    .meta-item { display: flex; align-items: baseline; gap: 5px; }
+    .meta-item.full-width {
+      grid-column: 1 / -1;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 4px;
+      margin-bottom: 2px;
+    }
+    .meta-label { font-weight: 700; color: #1e293b; white-space: nowrap; }
+    .meta-val { color: #0f172a; font-weight: 500; }
     .meta-val { color: #0f172a; font-weight: 500; }
 
     /* Section Styles */
@@ -201,10 +208,22 @@
 
   <!-- Meta Information Box -->
   <div class="meta-box">
-    <div class="meta-item"><span class="meta-label">Team:</span> <span class="meta-val">Jatin Aggarwal (2361086) • Manasvi (2361139) • Priyanshi Singh (2361138) • Deepshika (2361138)</span></div>
-    <div class="meta-item"><span class="meta-label">Faculty Guide:</span> <span class="meta-val">Dr. Megha Rana, Assistant Professor, Dept. of CSE</span></div>
-    <div class="meta-item"><span class="meta-label">Core Stack:</span> <span class="meta-val">React, HTML5 Canvas 2D, WebSockets (RFC 6455), Node.js, Express, IndexedDB, LWW Engine</span></div>
-    <div class="meta-item"><span class="meta-label">Evaluation:</span> <span class="meta-val">B.Tech CSE Semester 7 Synopsis & Working Prototype Defense</span></div>
+    <div class="meta-item full-width">
+      <span class="meta-label">Project Team:</span>
+      <span class="meta-val">Jatin Aggarwal (2361086) &nbsp;&bull;&nbsp; Manasvi (2361139) &nbsp;&bull;&nbsp; Priyanshi Singh (2361138) &nbsp;&bull;&nbsp; Deepshika (2361138)</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">Faculty Guide:</span>
+      <span class="meta-val">Dr. Megha Rana, Assistant Professor, Dept. of CSE</span>
+    </div>
+    <div class="meta-item">
+      <span class="meta-label">Core Stack:</span>
+      <span class="meta-val">React, Canvas 2D, WebSockets (RFC 6455), Node.js, IndexedDB, LWW</span>
+    </div>
+    <div class="meta-item full-width">
+      <span class="meta-label">Evaluation:</span>
+      <span class="meta-val">B.Tech CSE Semester 7 Major Project-1 Defense (Academic Year 2026–27)</span>
+    </div>
   </div>
 
   <!-- Section 1: Problem & Solution -->
