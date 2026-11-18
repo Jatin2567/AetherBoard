@@ -27,6 +27,7 @@ export type ToolType =
   | 'arrow' 
   | 'sticky' 
   | 'text' 
+  | 'laser'
   | 'eraser';
 
 export type ElementType = 
@@ -39,9 +40,12 @@ export type ElementType =
   | 'sticky' 
   | 'text';
 
+export type CanvasTheme = 'dark' | 'white' | 'chalkboard';
+
 export interface Point {
   x: number;
   y: number;
+  pressure?: number;
 }
 
 export interface CanvasElement {
@@ -76,6 +80,7 @@ export type OpType =
   | 'ELEMENT_DELETE'
   | 'CLEAR_CANVAS'
   | 'CURSOR_MOVE'
+  | 'LASER_TRAIL'
   | 'USER_JOIN'
   | 'USER_LEAVE'
   | 'SYNC_ROOM'
@@ -109,6 +114,14 @@ export interface RemoteCursor {
   lastSeen: number;
 }
 
+export interface LaserPoint {
+  x: number;
+  y: number;
+  color: string;
+  timestamp: number;
+  authorId: string;
+}
+
 export interface RoomPeer {
   id: string;
   name: string;
@@ -126,14 +139,10 @@ export interface WhiteboardSnapshot {
   updatedAt: number;
 }
 
-export interface TelemetryStats {
-  rttMs: number;
-  fps: number;
-  packetsSent: number;
-  packetsReceived: number;
-  rawBytesTransferred: number;
-  compressedBytesTransferred: number;
-  savingsPercentage: number;
-  peerCount: number;
-  totalElements: number;
+export interface ToastMessage {
+  id: string;
+  title: string;
+  message?: string;
+  type: 'info' | 'success' | 'warning';
+  timestamp: number;
 }

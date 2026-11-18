@@ -5,7 +5,9 @@ import {
   RemoteCursor, 
   RoomPeer, 
   DeltaMessage, 
-  NODE_COLORS 
+  NODE_COLORS,
+  CanvasTheme,
+  ToastMessage
 } from './types/protocol';
 import { AetherSocketClient, ConnectionStatus } from './realtime/socketClient';
 import { saveLocalSnapshot, loadLocalSnapshot } from './realtime/indexedDB';
@@ -17,6 +19,8 @@ import { CanvasBoard } from './components/CanvasBoard';
 import { RemoteCursors } from './components/RemoteCursors';
 import { ExportModal } from './components/ExportModal';
 import { LobbyModal } from './components/LobbyModal';
+import { ShareModal } from './components/ShareModal';
+import { ToastContainer } from './components/ToastContainer';
 
 export const App: React.FC = () => {
   // Session Identity
@@ -28,13 +32,22 @@ export const App: React.FC = () => {
   const [myAuthorName, setMyAuthorName] = useState<string>('Guest');
   const [myNodeIndex, setMyNodeIndex] = useState<number>(0);
   const [myColor, setMyColor] = useState<string>(NODE_COLORS[0].hex);
-  const [myRole, setMyRole] = useState<string>('host');
+  const [myRole, setMyRole] = useState<string>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('role') === 'viewer' ? 'viewer' : 'host';
+  });
+
+  // Canvas Theme: 'dark' | 'white' | 'chalkboard'
+  const [theme, setTheme] = useState<CanvasTheme>('dark');
 
   // Room State & Scene Graph
   const [elements, setElements] = useState<CanvasElement[]>([]);
   const [peers, setPeers] = useState<RoomPeer[]>([]);
   const [remoteCursors, setRemoteCursors] = useState<Record<string, RemoteCursor>>({});
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connecting');
+
+  // Toast Notifications
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   // History Stacks (Undo / Redo)
   const undoStackRef = useRef<CanvasElement[][]>([]);
@@ -64,10 +77,23 @@ export const App: React.FC = () => {
   // Modals & Drawers
   const [isLobbyOpen, setIsLobbyOpen] = useState<boolean>(!roomId);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
+  const [isShareOpen, setIsShareOpen] = useState<boolean>(false);
   const [isTelemetryOpen, setIsTelemetryOpen] = useState<boolean>(false);
   const [isClearModalOpen, setIsClearModalOpen] = useState<boolean>(false);
 
   const socketClientRef = useRef<AetherSocketClient | null>(null);
+
+  const addToast = useCallback((title: string, message?: string, type: 'info' | 'success' | 'warning' = 'info') => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
+    setToasts(prev => [...prev.slice(-4), { id, title, message, type, timestamp: Date.now() }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 4000);
+  }, []);
+
+  const dismissToast = (id: string) => {
+    setToasts(prev => prev.filter(t => t.id !== id));
+  };
 
   // Push to Undo Stack
   const pushHistory = useCallback((currentElements: CanvasElement[]) => {
@@ -84,7 +110,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!roomId) return;
 
-    // Load local IndexedDB cache first (Offline-First local survivability)
+    // Load local IndexedDB cache first
     loadLocalSnapshot(roomId).then((cached) => {
       if (cached && cached.length > 0 && elements.length === 0) {
         setElements(cached);
@@ -94,12 +120,19 @@ export const App: React.FC = () => {
     const client = new AetherSocketClient(roomId, myAuthorId, myAuthorName, {
       onConnectionChange: (status) => {
         setConnectionStatus(status);
+        if (status === 'connected') {
+          addToast('WebSocket Connected', `Joined room ${roomId} (Sub-50ms Gateway active)`, 'success');
+        } else if (status === 'offline') {
+          addToast('Offline Mode Active', 'Operating via local IndexedDB cache', 'warning');
+        }
       },
       onSyncRoom: (snapshot, activePeers, nodeIndex, nodeColor, role) => {
         setAuthoritativeSeq(snapshot.seq);
         setMyNodeIndex(nodeIndex);
         setMyColor(nodeColor);
-        setMyRole(role);
+        // If query param set viewer, stay viewer; otherwise use server assigned role
+        const urlRole = new URLSearchParams(window.location.search).get('role');
+        setMyRole(urlRole === 'viewer' ? 'viewer' : role);
         setPeers(activePeers.filter(p => p.id !== myAuthorId));
 
         if (snapshot.elements && snapshot.elements.length > 0) {
@@ -143,6 +176,7 @@ export const App: React.FC = () => {
           case 'CLEAR_CANVAS': {
             setElements([]);
             saveLocalSnapshot(roomId, []);
+            addToast('Canvas Cleared', 'A peer cleared the room canvas', 'info');
             break;
           }
         }
@@ -165,8 +199,13 @@ export const App: React.FC = () => {
       },
       onUserJoin: (peer) => {
         setPeers(prev => [...prev.filter(p => p.id !== peer.id), peer]);
+        addToast('Peer Connected', `${peer.name} joined as Node #${peer.nodeIndex + 1}`, 'info');
       },
       onUserLeave: (authorId) => {
+        const leaving = peers.find(p => p.id === authorId);
+        if (leaving) {
+          addToast('Peer Disconnected', `${leaving.name} left the room`, 'info');
+        }
         setPeers(prev => prev.filter(p => p.id !== authorId));
         setRemoteCursors(prev => {
           const next = { ...prev };
@@ -181,7 +220,6 @@ export const App: React.FC = () => {
 
     socketClientRef.current = client;
 
-    // Purge stale cursors every 8 seconds
     const cursorSweep = setInterval(() => {
       const now = Date.now();
       setRemoteCursors(prev => {
@@ -201,16 +239,15 @@ export const App: React.FC = () => {
       client.close();
       clearInterval(cursorSweep);
     };
-  }, [roomId, myAuthorId, myAuthorName]);
+  }, [roomId, myAuthorId, myAuthorName, addToast]);
 
-  // Handle Commit of New Element (e.g. after stroke finished)
   const handleCommitElement = (element: CanvasElement) => {
+    if (myRole === 'viewer') return;
     pushHistory(elements);
     const updated = [...elements, element];
     setElements(updated);
     saveLocalSnapshot(roomId, updated);
 
-    // Send operational delta over WebSocket Gateway
     socketClientRef.current?.send({
       opType: 'ELEMENT_CREATE',
       elementId: element.id,
@@ -219,8 +256,8 @@ export const App: React.FC = () => {
     setPacketsSent(p => p + 1);
   };
 
-  // Handle In-Place Update (e.g. dragged shape or edited text)
   const handleUpdateElement = (element: CanvasElement) => {
+    if (myRole === 'viewer') return;
     pushHistory(elements);
     const updated = elements.map(e => e.id === element.id ? element : e);
     setElements(updated);
@@ -234,8 +271,8 @@ export const App: React.FC = () => {
     setPacketsSent(p => p + 1);
   };
 
-  // Handle Deletion
   const handleDeleteElement = (elementId: string) => {
+    if (myRole === 'viewer') return;
     pushHistory(elements);
     const updated = elements.filter(e => e.id !== elementId);
     setElements(updated);
@@ -249,8 +286,8 @@ export const App: React.FC = () => {
     setPacketsSent(p => p + 1);
   };
 
-  // Handle Clear Canvas
   const handleConfirmClear = () => {
+    if (myRole === 'viewer') return;
     pushHistory(elements);
     setElements([]);
     saveLocalSnapshot(roomId, []);
@@ -261,9 +298,8 @@ export const App: React.FC = () => {
     setIsClearModalOpen(false);
   };
 
-  // Undo Handler
   const handleUndo = () => {
-    if (undoStackRef.current.length === 0) return;
+    if (myRole === 'viewer' || undoStackRef.current.length === 0) return;
     const previous = undoStackRef.current.pop()!;
     redoStackRef.current.push([...elements]);
     setElements(previous);
@@ -272,9 +308,8 @@ export const App: React.FC = () => {
     setCanRedo(true);
   };
 
-  // Redo Handler
   const handleRedo = () => {
-    if (redoStackRef.current.length === 0) return;
+    if (myRole === 'viewer' || redoStackRef.current.length === 0) return;
     const next = redoStackRef.current.pop()!;
     undoStackRef.current.push([...elements]);
     setElements(next);
@@ -283,71 +318,32 @@ export const App: React.FC = () => {
     setCanRedo(redoStackRef.current.length > 0);
   };
 
-  // Cursor streaming to peers
   const handleSendCursor = (x: number, y: number, isDrawing: boolean) => {
     socketClientRef.current?.sendCursor(x, y, isDrawing);
   };
 
-  // Payload savings feedback
   const handlePayloadMetrics = (raw: number, comp: number, savings: number) => {
     setRawBytes(prev => prev + raw);
     setCompressedBytes(prev => prev + comp);
     setSavingsPercentage(savings);
   };
 
-  // Join Room from Lobby
   const handleJoinFromLobby = (selectedRoom: string, name: string) => {
     setMyAuthorName(name);
     setRoomId(selectedRoom);
     setIsLobbyOpen(false);
 
-    // Update browser URL query param without full page reload
     const url = new URL(window.location.href);
     url.searchParams.set('room', selectedRoom);
     window.history.pushState({}, '', url.toString());
   };
 
-  // Keyboard shortcut listener for tools
-  useEffect(() => {
-    const handleToolKey = (e: KeyboardEvent) => {
-      // Don't trigger if user is typing in an input or textarea
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
-
-      const key = e.key.toUpperCase();
-      switch (key) {
-        case 'V': setActiveTool('select'); break;
-        case 'P': setActiveTool('pencil'); break;
-        case 'H': setActiveTool('brush'); break;
-        case 'R': setActiveTool('rectangle'); break;
-        case 'C': setActiveTool('circle'); break;
-        case 'L': setActiveTool('line'); break;
-        case 'A': setActiveTool('arrow'); break;
-        case 'S': setActiveTool('sticky'); break;
-        case 'T': setActiveTool('text'); break;
-        case 'E': setActiveTool('eraser'); break;
-        case 'Z':
-          if (e.ctrlKey || e.metaKey) {
-            e.preventDefault();
-            if (e.shiftKey) handleRedo();
-            else handleUndo();
-          }
-          break;
-        case 'Y':
-          if (e.ctrlKey || e.metaKey) {
-            e.preventDefault();
-            handleRedo();
-          }
-          break;
-      }
-    };
-
-    window.addEventListener('keydown', handleToolKey);
-    return () => window.removeEventListener('keydown', handleToolKey);
-  }, []);
-
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-slate-950 font-sans select-none">
-      {/* Lobby Modal (if not joined a room yet) */}
+      {/* Toast Notifications */}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+
+      {/* Lobby Modal */}
       {isLobbyOpen && (
         <LobbyModal onJoinRoom={handleJoinFromLobby} initialRoomId={roomId} />
       )}
@@ -363,10 +359,13 @@ export const App: React.FC = () => {
         latencyMs={latencyMs}
         canUndo={canUndo}
         canRedo={canRedo}
+        theme={theme}
+        onChangeTheme={setTheme}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onClear={() => setIsClearModalOpen(true)}
         onOpenExport={() => setIsExportOpen(true)}
+        onOpenShare={() => setIsShareOpen(true)}
         onToggleTelemetry={() => setIsTelemetryOpen(prev => !prev)}
         isTelemetryOpen={isTelemetryOpen}
       />
@@ -374,22 +373,28 @@ export const App: React.FC = () => {
       {/* Main Interactive Stage */}
       <div className="relative flex-1 w-full h-full overflow-hidden">
         {/* Floating Tool Dock */}
-        <Toolbar activeTool={activeTool} onSelectTool={setActiveTool} />
+        <Toolbar 
+          activeTool={activeTool} 
+          onSelectTool={setActiveTool} 
+          isReadOnly={myRole === 'viewer'} 
+        />
 
         {/* Floating Properties Palette */}
-        <PropertyBar
-          activeTool={activeTool}
-          strokeColor={strokeColor}
-          setStrokeColor={setStrokeColor}
-          strokeWidth={strokeWidth}
-          setStrokeWidth={setStrokeWidth}
-          fillColor={fillColor}
-          setFillColor={setFillColor}
-          stickyColor={stickyColor}
-          setStickyColor={setStickyColor}
-          fontSize={fontSize}
-          setFontSize={setFontSize}
-        />
+        {myRole !== 'viewer' && (
+          <PropertyBar
+            activeTool={activeTool}
+            strokeColor={strokeColor}
+            setStrokeColor={setStrokeColor}
+            strokeWidth={strokeWidth}
+            setStrokeWidth={setStrokeWidth}
+            fillColor={fillColor}
+            setFillColor={setFillColor}
+            stickyColor={stickyColor}
+            setStickyColor={setStickyColor}
+            fontSize={fontSize}
+            setFontSize={setFontSize}
+          />
+        )}
 
         {/* 60 FPS Dual-Layer Canvas Engine */}
         <CanvasBoard
@@ -400,6 +405,8 @@ export const App: React.FC = () => {
           fillColor={fillColor}
           stickyColor={stickyColor}
           fontSize={fontSize}
+          theme={theme}
+          isReadOnly={myRole === 'viewer'}
           myAuthorId={myAuthorId}
           myAuthorName={myAuthorName}
           remoteCursors={remoteCursors}
@@ -437,6 +444,13 @@ export const App: React.FC = () => {
         />
       </div>
 
+      {/* Share / QR Code Modal */}
+      <ShareModal
+        isOpen={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        roomId={roomId}
+      />
+
       {/* Export Modal (PNG / Vector SVG) */}
       <ExportModal
         isOpen={isExportOpen}
@@ -456,13 +470,13 @@ export const App: React.FC = () => {
             <div className="flex justify-end gap-2 text-xs font-semibold">
               <button
                 onClick={() => setIsClearModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                className="px-4 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmClear}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/20 transition-colors"
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/20 transition-colors cursor-pointer"
               >
                 Clear Canvas
               </button>

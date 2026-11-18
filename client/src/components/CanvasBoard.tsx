@@ -4,7 +4,8 @@ import {
   ToolType, 
   Point, 
   RemoteCursor, 
-  DeltaMessage 
+  CanvasTheme,
+  LaserPoint
 } from '../types/protocol';
 import { renderElement, getElementBoundingBox, isPointInElement } from '../canvas/renderer';
 import { decimatePoints, encodeDeltaCoordinates, computePayloadSavings } from '../canvas/compression';
@@ -19,6 +20,8 @@ interface CanvasBoardProps {
   fillColor: string;
   stickyColor: string;
   fontSize: number;
+  theme: CanvasTheme;
+  isReadOnly?: boolean;
   myAuthorId: string;
   myAuthorName: string;
   remoteCursors: Record<string, RemoteCursor>;
@@ -26,6 +29,7 @@ interface CanvasBoardProps {
   onUpdateElement: (element: CanvasElement) => void;
   onDeleteElement: (elementId: string) => void;
   onSendCursor: (x: number, y: number, isDrawing: boolean) => void;
+  onSendLaser?: (x: number, y: number) => void;
   onPayloadMetrics: (rawBytes: number, compressedBytes: number, savings: number) => void;
   onFpsUpdate: (fps: number) => void;
 }
@@ -38,6 +42,8 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
   fillColor,
   stickyColor,
   fontSize,
+  theme,
+  isReadOnly,
   myAuthorId,
   myAuthorName,
   remoteCursors,
@@ -45,6 +51,7 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
   onUpdateElement,
   onDeleteElement,
   onSendCursor,
+  onSendLaser,
   onPayloadMetrics,
   onFpsUpdate
 }) => {
@@ -64,6 +71,9 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
   const startPointRef = useRef<Point>({ x: 0, y: 0 });
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [dragOffset, setDragOffset] = useState<Point>({ x: 0, y: 0 });
+
+  // Laser Pointer Trail Queue (Ephemeral presentation highlighter)
+  const laserTrailRef = useRef<LaserPoint[]>([]);
 
   // In-Place Text / Sticky Note Editor
   const [editingElement, setEditingElement] = useState<{ id: string; x: number; y: number; text: string; isSticky: boolean } | null>(null);
@@ -111,7 +121,6 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     overlayCanvas.style.width = `${width}px`;
     overlayCanvas.style.height = `${height}px`;
 
-    // Redraw base scene graph
     drawBaseCanvas();
   }, []);
 
@@ -132,13 +141,18 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+    // Apply Background depending on Theme
+    const bgColor = theme === 'white' ? '#ffffff' : theme === 'chalkboard' ? '#064e3b' : '#020617';
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
     // Apply Camera Transform
     ctx.scale(dpr, dpr);
     ctx.translate(panOffset.x, panOffset.y);
     ctx.scale(zoom, zoom);
 
     // Draw Subtle Grid Pattern
-    drawGrid(ctx, canvas.width / dpr, canvas.height / dpr, panOffset, zoom);
+    drawGrid(ctx, canvas.width / dpr, canvas.height / dpr, panOffset, zoom, theme);
 
     // Render Scene Graph Elements
     for (const el of elements) {
@@ -174,16 +188,29 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
         ctx.restore();
       }
     }
-  }, [elements, panOffset, zoom, selectedElementId]);
+  }, [elements, panOffset, zoom, selectedElementId, theme]);
 
   useEffect(() => {
     drawBaseCanvas();
   }, [drawBaseCanvas]);
 
-  // Background Subtle Grid Pattern
-  const drawGrid = (ctx: CanvasRenderingContext2D, width: number, height: number, offset: Point, z: number) => {
+  // Background Grid Pattern
+  const drawGrid = (
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    offset: Point,
+    z: number,
+    currentTheme: CanvasTheme
+  ) => {
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    const gridColor = currentTheme === 'white'
+      ? 'rgba(0, 0, 0, 0.06)'
+      : currentTheme === 'chalkboard'
+      ? 'rgba(255, 255, 255, 0.07)'
+      : 'rgba(255, 255, 255, 0.04)';
+
+    ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1 / z;
     const gridSize = 40;
 
@@ -205,7 +232,7 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     ctx.restore();
   };
 
-  // FPS Counter Loop
+  // 60 FPS Render & Laser Animation Loop
   useEffect(() => {
     let frameCount = 0;
     let lastTime = performance.now();
@@ -219,6 +246,15 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
         frameCount = 0;
         lastTime = now;
       }
+
+      // Animate Laser Trail fading
+      if (laserTrailRef.current.length > 0) {
+        const currentTime = Date.now();
+        // Purge points older than 1100ms
+        laserTrailRef.current = laserTrailRef.current.filter(p => currentTime - p.timestamp < 1100);
+        drawLaserOverlay();
+      }
+
       animId = requestAnimationFrame(loop);
     };
 
@@ -229,12 +265,12 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
   // Keyboard Shortcuts (Delete, Space for pan)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (editingElement) return; // Ignore if typing in text box
+      if (editingElement) return;
 
       if (e.code === 'Space') {
         isSpacePressedRef.current = true;
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedElementId) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedElementId && !isReadOnly) {
         onDeleteElement(selectedElementId);
         setSelectedElementId(null);
       }
@@ -253,13 +289,16 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [selectedElementId, onDeleteElement, editingElement]);
+  }, [selectedElementId, onDeleteElement, editingElement, isReadOnly]);
 
-  // Pointer Event Handlers
+  // Pointer Event Handlers with PointerCapture & Stylus Pressure
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (editingElement) return;
 
-    // Check if Middle Mouse Button or Spacebar is held for Panning
+    // Capture pointer so drawing continues smoothly even outside browser margins
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    // Pan with Middle Click or Spacebar
     if (e.button === 1 || isSpacePressedRef.current) {
       setIsPanning(true);
       panStartRef.current = { x: e.clientX - panOffset.x, y: e.clientY - panOffset.y };
@@ -274,13 +313,27 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     const screenX = e.clientX - rect.left;
     const screenY = e.clientY - rect.top;
     const canvasPt = screenToCanvas(screenX, screenY);
+    canvasPt.pressure = e.pressure && e.pressure > 0 ? e.pressure : 1;
 
     isInteractingRef.current = true;
     startPointRef.current = canvasPt;
 
+    // Laser Pointer Tool
+    if (activeTool === 'laser') {
+      laserTrailRef.current.push({
+        x: canvasPt.x,
+        y: canvasPt.y,
+        color: '#f43f5e',
+        timestamp: Date.now(),
+        authorId: myAuthorId
+      });
+      return;
+    }
+
+    if (isReadOnly) return; // Read-only users cannot modify canvas
+
     // Select Tool Interaction
     if (activeTool === 'select') {
-      // Find top-most element under pointer
       const hit = [...elements].reverse().find(el => !el.isDeleted && isPointInElement(canvasPt, el));
       if (hit) {
         setSelectedElementId(hit.id);
@@ -351,6 +404,7 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     const screenX = e.clientX - rect.left;
     const screenY = e.clientY - rect.top;
     const canvasPt = screenToCanvas(screenX, screenY);
+    canvasPt.pressure = e.pressure && e.pressure > 0 ? e.pressure : 1;
 
     // Broadcast cursor position to peers (throttled ~30ms)
     const now = performance.now();
@@ -368,7 +422,19 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
       return;
     }
 
-    if (!isInteractingRef.current) return;
+    // Laser Pointer active drag
+    if (activeTool === 'laser' && isInteractingRef.current) {
+      laserTrailRef.current.push({
+        x: canvasPt.x,
+        y: canvasPt.y,
+        color: '#f43f5e',
+        timestamp: Date.now(),
+        authorId: myAuthorId
+      });
+      return;
+    }
+
+    if (!isInteractingRef.current || isReadOnly) return;
 
     // Drag selected element in 'select' mode
     if (activeTool === 'select' && selectedElementId) {
@@ -395,22 +461,25 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
       return;
     }
 
-    // Freehand Stroke Sampling & Epsilon Filtering
+    // Freehand Stroke Sampling
     if (activeTool === 'pencil' || activeTool === 'brush') {
       strokePointsRef.current.push(canvasPt);
-      // Fast Scratchpad Preview Render
       drawScratchpadStroke();
       return;
     }
 
-    // Shape Drawing Preview (Rectangle, Circle, Line, Arrow)
+    // Shape Drawing Preview
     if (['rectangle', 'circle', 'line', 'arrow'].includes(activeTool)) {
       drawScratchpadShape(canvasPt);
       return;
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch (_) {}
+
     if (isPanning) {
       setIsPanning(false);
       return;
@@ -419,14 +488,17 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     if (!isInteractingRef.current) return;
     isInteractingRef.current = false;
 
+    if (activeTool === 'laser') {
+      return; // Laser trail fades automatically
+    }
+
+    if (isReadOnly) return;
+
     // Finalize Freehand Pencil / Brush Stroke
     if (activeTool === 'pencil' || activeTool === 'brush') {
       if (strokePointsRef.current.length > 0) {
-        // Step 1: Epsilon decimation
         const decimated = decimatePoints(strokePointsRef.current, 2.5);
-        // Step 2: Delta coordinate encoding
         const deltaCoords = encodeDeltaCoordinates(decimated);
-        // Step 3: Compute telemetry savings
         const savings = computePayloadSavings(decimated);
         onPayloadMetrics(savings.rawBytes, savings.compressedBytes, savings.percentageSaved);
 
@@ -485,6 +557,40 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     }
   };
 
+  // Render Laser Overlay
+  const drawLaserOverlay = () => {
+    const canvas = overlayCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.scale(dpr, dpr);
+    ctx.translate(panOffset.x, panOffset.y);
+    ctx.scale(zoom, zoom);
+
+    const now = Date.now();
+    for (let i = 0; i < laserTrailRef.current.length; i++) {
+      const pt = laserTrailRef.current[i];
+      const age = now - pt.timestamp;
+      const progress = 1 - age / 1100;
+      if (progress <= 0) continue;
+
+      ctx.save();
+      ctx.beginPath();
+      const radius = Math.max(3, 8 * progress);
+      ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(244, 63, 94, ${progress * 0.8})`;
+      ctx.shadowColor = '#f43f5e';
+      ctx.shadowBlur = 12 * progress;
+      ctx.fill();
+      ctx.restore();
+    }
+  };
+
   // Scratchpad Overlay Renders (Active Stroke)
   const drawScratchpadStroke = () => {
     const canvas = overlayCanvasRef.current;
@@ -527,7 +633,6 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     const start = startPointRef.current;
     strokePointsRef.current = [currentPt];
 
-    // Temporary element to preview
     const tempEl: CanvasElement = {
       id: 'temp-preview',
       type: activeTool as any,
@@ -555,7 +660,7 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     ctx.clearRect(0, 0, canvas.width, canvas.height);
   };
 
-  // Mouse Wheel Zoom (Centered on Cursor)
+  // Mouse Wheel Zoom
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     e.preventDefault();
     const rect = containerRef.current?.getBoundingClientRect();
@@ -567,7 +672,6 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
     const newZoom = Math.min(Math.max(zoom * zoomFactor, 0.2), 4.0);
 
-    // Zoom centering algebra
     const newPanX = mouseX - (mouseX - panOffset.x) * (newZoom / zoom);
     const newPanY = mouseY - (mouseY - panOffset.y) * (newZoom / zoom);
 
@@ -575,8 +679,9 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     setPanOffset({ x: newPanX, y: newPanY });
   };
 
-  // Double Click Handler (for Editing Sticky Notes)
+  // Double Click Handler for Editing Sticky Notes
   const handleDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (isReadOnly) return;
     const rect = overlayCanvasRef.current?.getBoundingClientRect();
     if (!rect) return;
 
@@ -594,7 +699,6 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     }
   };
 
-  // Commit text editing
   const handleCommitText = () => {
     if (!editingElement) return;
 
@@ -635,11 +739,13 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     <div 
       ref={containerRef}
       onWheel={handleWheel}
-      className={`relative w-full h-[calc(100vh-3.5rem)] overflow-hidden bg-slate-950 select-none ${
+      className={`relative w-full h-[calc(100vh-3.5rem)] overflow-hidden select-none ${
+        theme === 'white' ? 'bg-white' : theme === 'chalkboard' ? 'bg-[#064e3b]' : 'bg-slate-950'
+      } ${
         isPanning ? 'cursor-grab active:cursor-grabbing' : activeTool === 'select' ? 'cursor-default' : 'cursor-crosshair'
       }`}
     >
-      {/* Tier 1 Dual Canvas: Committed Scene Graph Base Buffer */}
+      {/* Tier 1 Dual Canvas: Committed Base Buffer */}
       <canvas
         ref={baseCanvasRef}
         className="absolute inset-0 block pointer-events-none"
@@ -682,7 +788,7 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
             className={`p-3 rounded-xl border border-sky-400 outline-none shadow-2xl font-sans resize-none ${
               editingElement.isSticky 
                 ? 'bg-amber-100 text-amber-950 text-sm w-44 font-medium' 
-                : 'bg-slate-900/90 text-white text-lg w-72'
+                : 'bg-slate-900/95 text-white text-lg w-72'
             }`}
           />
           <div className="text-[10px] text-slate-400 font-mono mt-1 bg-slate-900/80 px-2 py-0.5 rounded inline-block">
@@ -699,7 +805,7 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
             setZoom(newZ);
           }}
           title="Zoom Out"
-          className="p-1.5 rounded hover:bg-slate-800 hover:text-white"
+          className="p-1.5 rounded hover:bg-slate-800 hover:text-white cursor-pointer"
         >
           <ZoomOut className="w-4 h-4" />
         </button>
@@ -709,7 +815,7 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
             setPanOffset({ x: 0, y: 0 });
           }}
           title="Reset View (100%)"
-          className="px-2 py-1 rounded hover:bg-slate-800 text-[11px] font-bold text-slate-200"
+          className="px-2 py-1 rounded hover:bg-slate-800 text-[11px] font-bold text-slate-200 cursor-pointer"
         >
           {Math.round(zoom * 100)}%
         </button>
@@ -719,7 +825,7 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
             setZoom(newZ);
           }}
           title="Zoom In"
-          className="p-1.5 rounded hover:bg-slate-800 hover:text-white"
+          className="p-1.5 rounded hover:bg-slate-800 hover:text-white cursor-pointer"
         >
           <ZoomIn className="w-4 h-4" />
         </button>
@@ -728,7 +834,7 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
             setPanOffset({ x: 0, y: 0 });
           }}
           title="Center Canvas"
-          className="p-1.5 rounded hover:bg-slate-800 hover:text-white border-l border-slate-700 ml-0.5"
+          className="p-1.5 rounded hover:bg-slate-800 hover:text-white border-l border-slate-700 ml-0.5 cursor-pointer"
         >
           <Maximize2 className="w-3.5 h-3.5" />
         </button>

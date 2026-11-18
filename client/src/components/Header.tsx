@@ -11,9 +11,12 @@ import {
   Check, 
   Copy,
   Users,
-  ShieldCheck
+  ShieldAlert,
+  Sun,
+  Moon,
+  Palette
 } from 'lucide-react';
-import { RoomPeer, NODE_COLORS } from '../types/protocol';
+import { RoomPeer, NODE_COLORS, CanvasTheme } from '../types/protocol';
 import { ConnectionStatus } from '../realtime/socketClient';
 
 interface HeaderProps {
@@ -26,10 +29,13 @@ interface HeaderProps {
   latencyMs: number;
   canUndo: boolean;
   canRedo: boolean;
+  theme: CanvasTheme;
+  onChangeTheme: (theme: CanvasTheme) => void;
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
   onOpenExport: () => void;
+  onOpenShare: () => void;
   onToggleTelemetry: () => void;
   isTelemetryOpen: boolean;
 }
@@ -44,10 +50,13 @@ export const Header: React.FC<HeaderProps> = ({
   latencyMs,
   canUndo,
   canRedo,
+  theme,
+  onChangeTheme,
   onUndo,
   onRedo,
   onClear,
   onOpenExport,
+  onOpenShare,
   onToggleTelemetry,
   isTelemetryOpen
 }) => {
@@ -59,6 +68,8 @@ export const Header: React.FC<HeaderProps> = ({
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  const isReadOnly = myRole === 'viewer';
 
   return (
     <header className="h-14 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-4 flex items-center justify-between select-none z-30 relative">
@@ -93,12 +104,19 @@ export const Header: React.FC<HeaderProps> = ({
         <button 
           onClick={handleCopyLink}
           title="Click to copy invite link"
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-xs font-mono text-slate-300 transition-all hover:border-slate-600"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-xs font-mono text-slate-300 transition-all hover:border-slate-600 cursor-pointer"
         >
           <span className="text-slate-400">Room:</span>
           <span className="font-semibold text-white">{roomId}</span>
           {copied ? <Check className="w-3.5 h-3.5 text-emerald-400 ml-1" /> : <Copy className="w-3.5 h-3.5 text-slate-400 ml-1" />}
         </button>
+
+        {/* Role Badge */}
+        {isReadOnly && (
+          <span className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded bg-amber-950/80 border border-amber-800 text-amber-400 text-[10px] font-mono font-bold uppercase">
+            <ShieldAlert className="w-3 h-3" /> Viewer (Read Only)
+          </span>
+        )}
       </div>
 
       {/* Center: Five-Dot Cluster Visualizer & Active Peers */}
@@ -150,53 +168,95 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Right: Actions (Undo/Redo, Clear, Telemetry, Export) */}
+      {/* Right: Actions (Theme, Undo/Redo, Clear, Share/QR, Telemetry, Export) */}
       <div className="flex items-center gap-1.5">
+        {/* Canvas Theme Selector */}
+        <div className="flex items-center bg-slate-800/80 border border-slate-700 rounded-lg p-0.5 mr-1 hidden sm:flex">
+          <button
+            onClick={() => onChangeTheme('dark')}
+            title="Dark Theme Canvas"
+            className={`px-2 py-1 rounded text-[11px] font-sans font-medium transition-colors ${
+              theme === 'dark' ? 'bg-sky-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Dark
+          </button>
+          <button
+            onClick={() => onChangeTheme('white')}
+            title="Classroom Whiteboard Canvas"
+            className={`px-2 py-1 rounded text-[11px] font-sans font-medium transition-colors ${
+              theme === 'white' ? 'bg-sky-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            White
+          </button>
+          <button
+            onClick={() => onChangeTheme('chalkboard')}
+            title="Classroom Chalkboard Canvas"
+            className={`px-2 py-1 rounded text-[11px] font-sans font-medium transition-colors ${
+              theme === 'chalkboard' ? 'bg-emerald-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Chalk
+          </button>
+        </div>
+
         <button
           onClick={onUndo}
-          disabled={!canUndo}
+          disabled={!canUndo || isReadOnly}
           title="Undo (Ctrl+Z)"
-          className="p-1.5 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+          className="p-1.5 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer"
         >
           <RotateCcw className="w-4 h-4" />
         </button>
         <button
           onClick={onRedo}
-          disabled={!canRedo}
+          disabled={!canRedo || isReadOnly}
           title="Redo (Ctrl+Y)"
-          className="p-1.5 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+          className="p-1.5 rounded hover:bg-slate-800 text-slate-300 disabled:opacity-30 disabled:hover:bg-transparent transition-colors cursor-pointer"
         >
           <RotateCw className="w-4 h-4" />
         </button>
         <button
           onClick={onClear}
+          disabled={isReadOnly}
           title="Clear Board"
-          className="p-1.5 rounded hover:bg-rose-950/50 hover:text-rose-400 text-slate-400 transition-colors ml-1"
+          className="p-1.5 rounded hover:bg-rose-950/50 hover:text-rose-400 text-slate-400 disabled:opacity-30 transition-colors ml-0.5 cursor-pointer"
         >
           <Trash2 className="w-4 h-4" />
         </button>
 
         <div className="h-5 w-[1px] bg-slate-800 mx-1"></div>
 
+        {/* Share / QR Code Button */}
+        <button
+          onClick={onOpenShare}
+          title="Share Whiteboard & Scan QR Code"
+          className="flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-400 border border-slate-700 text-xs font-mono font-medium transition-colors cursor-pointer"
+        >
+          <Share2 className="w-3.5 h-3.5" />
+          <span className="hidden md:inline">Share / QR</span>
+        </button>
+
         {/* Telemetry Drawer Button */}
         <button
           onClick={onToggleTelemetry}
           title="Toggle Real-Time Concurrency & Telemetry Inspector"
-          className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono transition-all ${
+          className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono transition-all cursor-pointer ${
             isTelemetryOpen 
               ? 'bg-sky-500 text-slate-950 font-bold shadow-lg shadow-sky-500/20' 
               : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
           }`}
         >
           <Activity className="w-3.5 h-3.5" />
-          <span className="hidden md:inline">Telemetry</span>
+          <span className="hidden lg:inline">Telemetry</span>
         </button>
 
         {/* Export Button */}
         <button
           onClick={onOpenExport}
           title="Export Canvas (PNG / Vector SVG)"
-          className="flex items-center gap-1 px-3 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs transition-colors shadow-md shadow-sky-600/20"
+          className="flex items-center gap-1 px-3 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs transition-colors shadow-md shadow-sky-600/20 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Export</span>
