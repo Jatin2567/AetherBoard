@@ -1,0 +1,38 @@
+{
+  "name": "aetherboard",
+  "version": "1.0.0",
+  "description": "AetherBoard: High-Performance Real-Time Multi-User Collaborative Whiteboard System with Concurrent State Synchronization",
+  "type": "module",
+  "main": "server/src/index.js",
+  "scripts": {
+    "start": "node server/src/index.js",
+    "build": "cd client && npm run build",
+    "dev:server": "node server/src/index.js",
+    "dev:client": "cd client && npm run dev",
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "lan": "npm run build && node server/src/index.js",
+    "test": "node tests/verify-protocols.js"
+  },
+  "keywords": [
+    "whiteboard",
+    "realtime",
+    "websockets",
+    "lww",
+    "concurrency",
+    "offline-first",
+    "canvas-2d",
+    "education"
+  ],
+  "author": "Jatin Aggarwal, Manasvi, Priyanshi Singh (IILM University)",
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "uuid": "^14.0.3",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7"
+  }
+}
