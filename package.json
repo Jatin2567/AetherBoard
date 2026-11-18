@@ -23,7 +23,7 @@
     "canvas-2d",
     "education"
   ],
-  "author": "Jatin Aggarwal, Manasvi, Priyanshi Singh (IILM University)",
+  "author": "Jatin Aggarwal, Manasvi, Priyanshi Singh, Deepshika (IILM University)",
   "license": "MIT",
   "dependencies": {
     "@types/qrcode": "^1.5.6",

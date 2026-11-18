@@ -6,9 +6,10 @@
 > **Academic Year:** 2026–27 (Semester 7)  
 > **Faculty Guide:** Dr. Megha Rana (Assistant Professor, CSE)  
 > **Project Team:**
-> - **Jatin Aggarwal (Lead)** — Roll No: 2361086
+> - **Jatin Aggarwal** — Roll No: 2361086
 > - **Manasvi** — Roll No: 2361139
 > - **Priyanshi Singh** — Roll No: 2361138
+> - **Deepshika** — Roll No: 2361138
 
 ---
 
@@ -249,9 +250,10 @@ Output:
 
 ## 👨‍💻 Project Team & Acknowledgments
 
-- **Jatin Aggarwal** (Lead Developer, System Architecture & Concurrency Engine) — Roll No: 2361086
+- **Jatin Aggarwal** (System Architecture & Concurrency Engine) — Roll No: 2361086
 - **Manasvi** (Frontend Canvas Pipeline & Spline Interpolation) — Roll No: 2361139
 - **Priyanshi Singh** (Persistence, Offline Cache & Telemetry Profiling) — Roll No: 2361138
+- **Deepshika** (Protocol Design & Empirical Benchmarking) — Roll No: 2361138
 
 **Under the Guidance of:**  
 **Dr. Megha Rana**, Assistant Professor  

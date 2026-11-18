@@ -100,7 +100,7 @@ console.log('\n--- Test Suite 4: Monotonic Authoritative Sequencer ---');
   
   const createDelta = {
     opType: 'ELEMENT_CREATE',
-    authorId: 'jatin-lead',
+    authorId: 'user-jatin',
     lamportTs: 1,
     payload: { id: 'el-1', type: 'rectangle', x: 50, y: 50, width: 200, height: 100, strokeColor: '#38bdf8' }
   };
@@ -113,7 +113,7 @@ console.log('\n--- Test Suite 4: Monotonic Authoritative Sequencer ---');
   // Update element
   const updateDelta = {
     opType: 'ELEMENT_UPDATE',
-    authorId: 'jatin-lead',
+    authorId: 'user-jatin',
     lamportTs: 2,
     payload: { id: 'el-1', width: 250 }
   };

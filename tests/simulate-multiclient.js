@@ -17,7 +17,7 @@ client1.on('open', () => {
     opType: 'USER_JOIN',
     roomId: ROOM_ID,
     authorId: 'user-jatin',
-    authorName: 'Jatin (Lead)',
+    authorName: 'Jatin',
     timestamp: Date.now()
   }));
 });

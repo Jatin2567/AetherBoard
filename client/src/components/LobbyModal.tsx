@@ -82,7 +82,7 @@ export const LobbyModal: React.FC<LobbyModalProps> = ({ onJoinRoom, initialRoomI
             </label>
             <input
               type="text"
-              placeholder="e.g. Jatin (Lead), Dr. Megha, Alex..."
+              placeholder="e.g. Jatin, Manasvi, Deepshika, Alex..."
               value={userName}
               onChange={(e) => setUserName(e.target.value)}
               className="w-full px-4 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 transition-colors"
