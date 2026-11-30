@@ -26,8 +26,8 @@ client2.on('open', () => {
   client2.send(JSON.stringify({
     opType: 'USER_JOIN',
     roomId: ROOM_ID,
-    authorId: 'user-manasvi',
-    authorName: 'Manasvi',
+    authorId: 'user-client-2',
+    authorName: 'Peer Collaborator',
     timestamp: Date.now()
   }));
 });

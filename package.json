@@ -23,7 +23,7 @@
     "canvas-2d",
     "education"
   ],
-  "author": "Jatin Aggarwal, Manasvi, Priyanshi Singh, Deepshika (IILM University)",
+  "author": "Jatin Aggarwal (IILM University)",
   "license": "MIT",
   "dependencies": {
     "cors": "^2.8.6",
@@ -33,6 +33,7 @@
     "ws": "^8.23.0"
   },
   "devDependencies": {
-    "concurrently": "^10.0.7"
+    "concurrently": "^10.0.7",
+    "docx": "^9.16.2"
   }
 }

@@ -6,7 +6,7 @@
 
 | **Project Title** | Design & Implementation of a Real-Time Collaborative Whiteboard with Concurrent State Synchronization |
 | :--- | :--- |
-| **Team Members** | **Jatin Aggarwal** [2361086] • **Manasvi** [2361139] • **Priyanshi Singh** [2361138] • **Deepshika** [2361138] |
+| **Team** | **Jatin Aggarwal** [URN: 2361086, B.Tech CSE Sem 7] |
 | **Faculty Guide** | **Dr. Megha Rana**, Assistant Professor, Department of Computer Science & Engineering |
 | **Tech Stack** | React, HTML5 Canvas 2D, WebSockets (RFC 6455), Node.js, Express, IndexedDB, LWW Engine |
 

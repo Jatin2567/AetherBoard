@@ -4,11 +4,8 @@
 **Semester:** 7 (Academic Year 2026–27)  
 **Institution:** School of Computer Science & Engineering, IILM University, Gurugram  
 **Faculty Guide:** Dr. Megha Rana (Assistant Professor, CSE)  
-**Project Team:**
-- **Jatin Aggarwal** — Roll No: 2361086
-- **Manasvi** — Roll No: 2361139
-- **Priyanshi Singh** — Roll No: 2361138
-- **Deepshika** — Roll No: 2361138
+**Submitted by:**
+- **Jatin Aggarwal** — Roll No: 2361086 (B.Tech CSE, Semester 7)
 
 ---
 

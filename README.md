@@ -5,11 +5,8 @@
 > **Institution:** School of Computer Science & Engineering, IILM University, Gurugram  
 > **Academic Year:** 2026–27 (Semester 7)  
 > **Faculty Guide:** Dr. Megha Rana (Assistant Professor, CSE)  
-> **Project Team:**
-> - **Jatin Aggarwal** — Roll No: 2361086
-> - **Manasvi** — Roll No: 2361139
-> - **Priyanshi Singh** — Roll No: 2361138
-> - **Deepshika** — Roll No: 2361138
+> **Submitted by:**
+> - **Jatin Aggarwal** — Roll No: 2361086 (B.Tech CSE, Semester 7)
 
 ---
 
@@ -240,7 +237,7 @@ Output:
 
 | Feature | Miro | Google Jamboard | Excalidraw | tldraw v2 | AetherBoard (Ours) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Year / Creator** | 2011 (Khusid) | 2017 (Google) | 2020 (Chedeau) | 2023 (Ruiz) | **2026–27 (Team Project)** |
+| **Year / Creator** | 2011 (Khusid) | 2017 (Google) | 2020 (Chedeau) | 2023 (Ruiz) | **2026–27 (Major Project)** |
 | **Price / License** | $96–$192/yr | **Defunct (Oct 2024)** | Freemium | Paid SDK Tier | **100% Free & Open Access** |
 | **Offline LAN Mesh** | ❌ Cloud-Only | ❌ Cloud-Only | ⚠️ Complex setup | ⚠️ Paid SDK | **✔ Single-Click Offline LAN** |
 | **Bandwidth Optimization** | Continuous Sync | High Google Cloud | Raw JSON Flooding | Heavy (>15MB JS) | **✔ Delta Encodings (>85% Saved)** |
@@ -248,12 +245,9 @@ Output:
 
 ---
 
-## 👨‍💻 Project Team & Acknowledgments
+## 👨‍💻 Project Developer & Author
 
-- **Jatin Aggarwal** (System Architecture & Concurrency Engine) — Roll No: 2361086
-- **Manasvi** (Frontend Canvas Pipeline & Spline Interpolation) — Roll No: 2361139
-- **Priyanshi Singh** (Persistence, Offline Cache & Telemetry Profiling) — Roll No: 2361138
-- **Deepshika** (Protocol Design & Empirical Benchmarking) — Roll No: 2361138
+- **Jatin Aggarwal** (System Architecture, Canvas Engine & Concurrency) — Roll No: 2361086
 
 **Under the Guidance of:**  
 **Dr. Megha Rana**, Assistant Professor  
