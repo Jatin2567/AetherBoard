@@ -141,6 +141,104 @@ function codeBlock(lines) {
   });
 }
 
+function figCaption(text) {
+  return new Paragraph({
+    alignment: AlignmentType.LEFT,
+    spacing: { before: 80, after: 160 },
+    children: [
+      new TextRun({ text, font: FONT_FAMILY, size: 22, bold: true, color: '000000' })
+    ]
+  });
+}
+
+function makeTOC(rows) {
+  const totalWidth = 9360;
+  const colWidths = [7860, 1500];
+
+  const headerRow = new TableRow({
+    tableHeader: true,
+    children: [
+      new TableCell({
+        width: { size: colWidths[0], type: WidthType.DXA },
+        borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
+        margins: { top: 80, bottom: 80, left: 60, right: 60 },
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.LEFT,
+            children: [new TextRun({ text: 'Chapter', font: FONT_FAMILY, size: 24, bold: true, color: '000000' })]
+          })
+        ]
+      }),
+      new TableCell({
+        width: { size: colWidths[1], type: WidthType.DXA },
+        borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
+        margins: { top: 80, bottom: 80, left: 60, right: 60 },
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.RIGHT,
+            children: [new TextRun({ text: 'Page No.', font: FONT_FAMILY, size: 24, bold: true, color: '000000' })]
+          })
+        ]
+      })
+    ]
+  });
+
+  const tableRows = [headerRow];
+
+  rows.forEach(([title, page]) => {
+    const isChapter = !title.startsWith(' ');
+    tableRows.push(
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: colWidths[0], type: WidthType.DXA },
+            borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
+            margins: { top: isChapter ? 100 : 40, bottom: isChapter ? 60 : 40, left: 60, right: 60 },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.LEFT,
+                children: [
+                  new TextRun({
+                    text: title,
+                    font: FONT_FAMILY,
+                    size: 22,
+                    bold: isChapter,
+                    color: '000000'
+                  })
+                ]
+              })
+            ]
+          }),
+          new TableCell({
+            width: { size: colWidths[1], type: WidthType.DXA },
+            borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
+            margins: { top: isChapter ? 100 : 40, bottom: isChapter ? 60 : 40, left: 60, right: 60 },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.RIGHT,
+                children: [
+                  new TextRun({
+                    text: page,
+                    font: FONT_FAMILY,
+                    size: 22,
+                    bold: isChapter,
+                    color: '000000'
+                  })
+                ]
+              })
+            ]
+          })
+        ]
+      })
+    );
+  });
+
+  return new Table({
+    width: { size: totalWidth, type: WidthType.DXA },
+    rows: tableRows
+  });
+}
+
 function makeTable(headers, rows, colWidths = []) {
   const totalWidth = 9360; // 6.5 inches printable width in twips
   const defaultWidth = Math.floor(totalWidth / headers.length);
@@ -326,63 +424,67 @@ async function buildDocument() {
   );
 
   // =========================================================================
-  // TABLE OF CONTENTS (PAGE 3)
+  // PAGE 3 (SPACER)
+  // =========================================================================
+  children.push(
+    p('', { spaceBefore: 200, spaceAfter: 200 }),
+    new Paragraph({ children: [new PageBreak()] })
+  );
+
+  // =========================================================================
+  // TABLE OF CONTENTS (PAGE 4)
   // =========================================================================
   children.push(
     p('TABLE OF CONTENTS', { bold: true, size: 36, align: AlignmentType.CENTER, spaceBefore: 200, spaceAfter: 300 }),
 
-    makeTable(
-      ['Chapter', 'Title / Section', 'Page No.'],
-      [
-        ['Chapter 1', 'Introduction', '6'],
-        ['', '1.1 Problem Definition', '6'],
-        ['', '1.2 Proposed Solution', '9'],
-        ['', '1.3 Objectives and Scope', '11'],
-        ['Chapter 2', 'Technology Stack', '13'],
-        ['', '2.1 Hardware Components', '13'],
-        ['', '2.2 Software Components', '16'],
-        ['', '2.3 Interfaces / Platforms', '17'],
-        ['Chapter 3', 'Methodology and Implementation', '19'],
-        ['', '3.1 System Architecture', '19'],
-        ['', '3.2 Methodology', '23'],
-        ['', '3.3 Step by Step Working Process', '24'],
-        ['', '3.4 Concurrency Model', '25'],
-        ['', '3.5 Data Structures Used', '25'],
-        ['', '3.6 Implementation Highlights', '26'],
-        ['', '3.7 Performance Considerations', '26'],
-        ['', '3.8 Advantages of Methodology', '26'],
-        ['', '3.9 Limitations', '26'],
-        ['Chapter 4', 'Competitive Advantages', '27'],
-        ['', '4.1 Existing Approaches', '27'],
-        ['', '4.2 Limitation Summary', '28'],
-        ['', '4.3 Proposed System Improvements', '29'],
-        ['', '4.4 Technical Comparison', '30'],
-        ['', '4.5 Conclusion', '30'],
-        ['Chapter 5', 'Application Areas and Use Cases', '31'],
-        ['', '5.1 Distributed System Design & Architecture Review', '31'],
-        ['', '5.2 Classroom Education & Rural EdTech', '31'],
-        ['', '5.3 Low-Bandwidth & Offline LAN Environments', '31'],
-        ['', '5.4 Interactive Technical Interviews & Pair Coding', '32'],
-        ['', '5.5 Rapid Wireframing & Agile Brainstorming', '32'],
-        ['', '5.6 Real-Time Academic Research & Seminars', '32'],
-        ['', '5.7 Emergency & Severed Network Deployments', '33'],
-        ['', '5.8 Summary', '33'],
-        ['Chapter 6', 'Results and Analysis', '34'],
-        ['', '6.1 Results (Setup, Metrics, Observations, Load Behavior)', '34'],
-        ['', '6.2 Analysis (Scalability, Bottlenecks, Trade-offs, Efficiency)', '35'],
-        ['', '6.3 Final Interpretation', '38'],
-        ['Chapter 7', 'Conclusion and Future Scope', '39'],
-        ['', '7.1 Project Summary', '39'],
-        ['', '7.2 Future Enhancements', '40'],
-        ['', '7.3 Final Outlook', '40'],
-        ['Chapter 8', 'References', '41'],
-        ['Chapter 9', 'Appendix', '42'],
-        ['', '9.1 WebSocket Event Synchronization Log', '42'],
-        ['', '9.2 Concurrency Arbitration & Recovery Log', '42'],
-        ['', '9.3 GitHub Repo Link & Execution Steps', '43']
-      ],
-      [1800, 6360, 1200]
-    ),
+    makeTOC([
+      ['1. Introduction', ''],
+      ['   1.1. Problem Definition', '6'],
+      ['   1.2. Proposed Solution', '9'],
+      ['   1.3. Objectives', '11'],
+      ['2. Technology Stack', ''],
+      ['   2.1. Hardware Components', '13'],
+      ['   2.2. Software Components', '16'],
+      ['   2.3. Interfaces/ Platforms', '17'],
+      ['3. Methodology and Implementation', ''],
+      ['   3.1. System architecture', '19'],
+      ['   3.2. Methodology', '23'],
+      ['   3.3. Step by Step working process', '24'],
+      ['   3.4. Concurrency Model', '25'],
+      ['   3.5. Data Structures Used', '25'],
+      ['   3.6. Implementation Highlights', '26'],
+      ['   3.7. Performance Considerations', '26'],
+      ['   3.8. Advantages of Methodology', '26'],
+      ['   3.9. Limitations', '26'],
+      ['4. Competitive Advantages', ''],
+      ['   4.1. Existing approaches', '27'],
+      ['   4.2. Limitation Summary', '28'],
+      ['   4.3. Proposed System Improvements', '29'],
+      ['   4.4. Technical Comparison', '30'],
+      ['   4.5. Conclusion', '30'],
+      ['5. Application Areas and Use Cases', ''],
+      ['   5.1. Distributed System Design & Architecture Review', '31'],
+      ['   5.2. Classroom Education & Rural EdTech', '31'],
+      ['   5.3. Low-Bandwidth & Offline LAN Environments', '31'],
+      ['   5.4. Interactive Technical Interviews & Pair Coding', '32'],
+      ['   5.5. Rapid Wireframing & Agile Brainstorming', '32'],
+      ['   5.6. Real-Time Academic Research & Seminars', '32'],
+      ['   5.7. Emergency & Severed Network Deployments', '33'],
+      ['   5.8. Summary', '33'],
+      ['6. Results and Analysis', ''],
+      ['   6.1. Results', '34'],
+      ['   6.2. Analysis', '35'],
+      ['   6.3. Final Interpretation', '38'],
+      ['7. Conclusion and Future Scope', ''],
+      ['   7.1. Project Summary', '39'],
+      ['   7.2. Future Enhancements', '40'],
+      ['   7.3. Final Outlook', '40'],
+      ['8. References', '41'],
+      ['9. Appendix', ''],
+      ['   9.1. WebSocket Event Synchronization Log', '42'],
+      ['   9.2. Concurrency Arbitration & Recovery Log', '42'],
+      ['   9.3. GitHub Repo Link', '43']
+    ]),
 
     new Paragraph({ children: [new PageBreak()] })
   );
@@ -446,6 +548,23 @@ async function buildDocument() {
       '   ▼',
       'Broadcast Backplane (Relay to Room Peers) & Zero-Data-Loss Snapshot Storage'
     ]),
+    figCaption('Fig. 1: System Architecture'),
+
+    p('Block Diagram & Component Interaction:', { bold: true, size: 24, color: PRIMARY_COLOR }),
+    codeBlock([
+      'Client',
+      ' ↓',
+      'API Layer (Express REST / Room Handlers)',
+      ' ↓',
+      'Routing Layer (Room ID → Session)',
+      ' ↓',
+      'WebSocket LWW Engine (Lamport Clock + Monotonic Sequencer)',
+      ' ↓',
+      'State Machine (Scene Graph & Elements Map)',
+      ' ↓',
+      'Storage Layer (IndexedDB / Atomic Disk Snapshots)'
+    ]),
+    figCaption('Fig 2: Block Diagram'),
 
     p('Key Innovations of AetherBoard:', { bold: true, size: 24, color: PRIMARY_COLOR }),
     bullet('Parallel Consensus & Micro-Batching', 'Sub-50ms event transmission gateway relaying cursor movements and vector strokes with minimal latency.'),
@@ -518,6 +637,22 @@ async function buildDocument() {
     bullet('Empirical Telemetry HUD', 'Live sliding inspector displaying real-time RTT latency, FPS render meter, delta compression savings percentage, and authoritative sequence counters.'),
     bullet('Classroom QR Code Modal', 'Instant local Wi-Fi join interface generating high-contrast SVG QR codes that students and instructors scan with smartphones or tablets to enter rooms instantly.'),
 
+    codeBlock([
+      'Consumer (Client)                       Service Provider (Server)',
+      '┌───────────────┐                       ┌─────────────────────────┐',
+      '│  Web Browser  │ ── WebSocket (JSON) ─►│     Node.js Server      │',
+      '│  React Canvas │ ◄─ RFC 6455 Frames ── │    (ws & Express)       │',
+      '└───────────────┘                       └────────────┬────────────┘',
+      '        │                                            │',
+      '   HTTP REST API                               Atomic Disk Snapshot',
+      '  (Room Creation)                                    │',
+      '        ▼                                            ▼',
+      '┌───────────────┐                       ┌─────────────────────────┐',
+      '│   QR Client   │                       │   Local Storage / WAL   │',
+      '└───────────────┘                       └─────────────────────────┘'
+    ]),
+    figCaption('Fig 3: REST - Architecture'),
+
     new Paragraph({ children: [new PageBreak()] })
   );
 
@@ -543,11 +678,24 @@ async function buildDocument() {
     bullet('Tier 2: Real-Time Server Gateway', 'Contains the WebSocket connection router, the authoritative monotonic event sequencer, the LWW conflict arbitrator, and the room broadcast backplane.'),
     bullet('Tier 3: Persistence & Offline LAN Host', 'Maintains the in-memory active session cache, local disk snapshot engine, and zero-internet standalone host mode.'),
 
+    codeBlock([
+      'Client 1 ──┐',
+      'Client 2 ──┼──► [ WebSocket Server Gateway ] ──► [ Room Session Cache ] ──► [ Atomic Disk WAL ]',
+      'Client 3 ──┘',
+      'Description: Client → API Layer → Routing → Concurrency Layer → State Machine → Storage'
+    ]),
+    figCaption('Fig 4: Overall Architecture'),
+
     heading2('3.2 Methodology'),
     p(
       'The engineering lifecycle followed a structured four-phase iterative development methodology:',
       { align: AlignmentType.JUSTIFY }
     ),
+
+    codeBlock([
+      'Start Up ──► User Join ──► Client Drawing ──► Delta Throttle ──► Gateway Sequencer ──► Peer Blit'
+    ]),
+    figCaption('Fig 5: Flow Diagram'),
 
     bullet('Phase 1: Dual-Layer Canvas Engine', 'Construction of the hardware-accelerated 2D canvas, dirty-rectangle offscreen buffering, Catmull-Rom spline interpolation, and interactive geometric tools.'),
     bullet('Phase 2: WebSocket Gateway & Signaling', 'Implementation of RFC 6455 full-duplex connection pools, 15-second heartbeat sweep, and sub-50ms message serialization.'),
@@ -555,6 +703,19 @@ async function buildDocument() {
     bullet('Phase 4: Offline LAN Survivability & Telemetry', 'Integration of IndexedDB local-first caching, Wi-Fi IP auto-discovery, live QR code join, and the empirical telemetry dashboard.'),
 
     heading2('3.3 Step-by-Step Working Process'),
+    makeTable(
+      ['Component', 'Role'],
+      [
+        ['Client', 'Captures user pointer inputs, modulates stylus pressure, renders canvas'],
+        ['API Layer', 'Handles HTTP room creation and static client assets serving'],
+        ['Routing Layer', 'Routes operations to active room session managers'],
+        ['Concurrency Layer', 'Ensures deterministic ordering via Lamport timestamps and LWW'],
+        ['State Machine', 'Maintains live memory scene graph of whiteboard elements'],
+        ['Storage', 'Stores disk snapshots and client IndexedDB offline records']
+      ]
+    ),
+    figCaption('Table 1: Component Table'),
+
     bullet('Step 1 (Input Sampling)', 'Raw pointer or stylus events are sampled at browser refresh intervals (16.6ms). Dynamic pressure scaling (e.pressure) modulates stroke width.'),
     bullet('Step 2 (Distance Decimation)', 'The Delta Throttling Filter evaluates Euclidean distance: points falling within epsilon radius (ε = 2.5px) are discarded.'),
     bullet('Step 3 (Delta Encoding)', 'Remaining control points are delta-encoded into relative offsets: [x0, y0, dx1, dy1, dx2, dy2, ...], cutting payload size by over 85%.'),
@@ -597,6 +758,7 @@ async function buildDocument() {
       ],
       [2200, 3660, 3500]
     ),
+    figCaption('Table 2: Data Structure Used'),
 
     heading2('3.6 Implementation Highlights'),
     bullet('Dual-Buffer Canvas Blitting', 'Bypasses the DOM layout engine by maintaining an offscreen canvas buffer for static scene graph elements, redrawing only when mutations occur.'),
@@ -654,6 +816,7 @@ async function buildDocument() {
       ],
       [2400, 2400, 4560]
     ),
+    figCaption('Table 3: Limitations Table'),
 
     heading2('4.3 Proposed System Improvements'),
     bullet('Full Offline Classroom Wi-Fi Mesh', 'Runs on a $0 basic router without internet; all classroom devices connect via local Wi-Fi or QR code scan.'),
@@ -673,6 +836,7 @@ async function buildDocument() {
       ],
       [2000, 1800, 1800, 1800, 1960]
     ),
+    figCaption('Table 4: Technical Comparison'),
 
     heading2('4.5 Conclusion'),
     p(
@@ -813,6 +977,7 @@ async function buildDocument() {
       ],
       [2200, 3160, 4000]
     ),
+    figCaption('Table 5: Trade-off Analysis'),
 
     heading3('6.2.4 System Efficiency'),
     p(
@@ -913,6 +1078,7 @@ async function buildDocument() {
       '    Transit Time: 1ms (Strictly < 50ms Target Met)',
       '    Monotonic Seq assigned by server: #1'
     ]),
+    figCaption('Fig 11: Real-Time WebSocket Client Synchronization Log'),
 
     heading2('9.2 Concurrency Arbitration & Recovery Log'),
     p('Automated protocol verification output validating Last-Write-Wins tie-breaking, coordinate decimation, and delta compression:'),
@@ -951,6 +1117,7 @@ async function buildDocument() {
       '=============================================================',
       'VERIFICATION SUMMARY: 20 PASSED | 0 FAILED'
     ]),
+    figCaption('Fig 12: Concurrency & Delta Compression Verification Log'),
 
     heading2('9.3 GitHub Repo Link & Execution Steps'),
     pRuns([
@@ -975,7 +1142,8 @@ async function buildDocument() {
       'npm run build',
       'npm start',
       '# Or simply double-click start-offline-lan.bat on Windows'
-    ])
+    ]),
+    figCaption('Fig 13: Project Source Code Repository & Run Instructions')
   );
 
   // Document Assembly with Standard 1-Inch Margins and Page Numbering
@@ -983,6 +1151,7 @@ async function buildDocument() {
     sections: [
       {
         properties: {
+          titlePage: true,
           page: {
             margin: {
               top: 1440,    // 1 inch
@@ -993,35 +1162,18 @@ async function buildDocument() {
           }
         },
         footers: {
+          first: new Footer({ children: [] }),
           default: new Footer({
             children: [
               new Paragraph({
-                alignment: AlignmentType.RIGHT,
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 180, after: 60 },
                 children: [
-                  new TextRun({
-                    text: 'AetherBoard Major Project-1 | Page ',
-                    font: FONT_FAMILY,
-                    size: 18,
-                    color: '64748B'
-                  }),
                   new TextRun({
                     children: [PageNumber.CURRENT],
                     font: FONT_FAMILY,
-                    size: 18,
-                    bold: true,
-                    color: PRIMARY_COLOR
-                  }),
-                  new TextRun({
-                    text: ' of ',
-                    font: FONT_FAMILY,
-                    size: 18,
-                    color: '64748B'
-                  }),
-                  new TextRun({
-                    children: [PageNumber.TOTAL_PAGES],
-                    font: FONT_FAMILY,
-                    size: 18,
-                    color: '64748B'
+                    size: 24, // 12pt
+                    color: '000000'
                   })
                 ]
               })

@@ -449,11 +449,13 @@ async function buildSynopsisDocument() {
     sections: [
       {
         properties: {
+          titlePage: true,
           page: {
             margin: { top: 1200, bottom: 1200, left: 1440, right: 1440 }
           }
         },
         headers: {
+          first: new Header({ children: [] }),
           default: new Header({
             children: [
               new Paragraph({
@@ -471,6 +473,7 @@ async function buildSynopsisDocument() {
           })
         },
         footers: {
+          first: new Footer({ children: [] }),
           default: new Footer({
             children: [
               new Paragraph({
