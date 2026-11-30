@@ -6,3 +6,5 @@ dist/
 .env
 .vite/
 server/data/rooms/*.json
+
+~$*.docx
