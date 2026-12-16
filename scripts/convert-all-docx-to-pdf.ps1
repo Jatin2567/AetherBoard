@@ -1,4 +1,4 @@
-﻿$dir = "C:\Users\JATIN\Desktop\Major_Project"
+$dir = "C:\Users\JATIN\Desktop\Major_Project"
 $docs = @(
     "AetherBoard_Title_Approval_Form.docx",
     "AetherBoard_Project_Synopsis.docx",

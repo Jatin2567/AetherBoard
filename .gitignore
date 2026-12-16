@@ -6,5 +6,23 @@ dist/
 .env
 .vite/
 server/data/rooms/*.json
-
 ~$*.docx
+
+# Excluded submission docs (Title Approval Form, Synopsis, Major Project Report)
+*.docx
+PROJECT_SYNOPSIS_REPORT.md
+
+# Local temporary extraction artifacts
+extracted_minor_report.txt
+assets/extracted_*
+assets/iilm_logo.png
+assets/docProps/
+assets/_rels/
+assets/\[Content_Types\].xml
+assets/ppt/slides/
+assets/ppt/slideLayouts/
+assets/ppt/slideMasters/
+assets/ppt/theme/
+assets/ppt/printerSettings/
+assets/ppt/_rels/
+assets/ppt/*.xml

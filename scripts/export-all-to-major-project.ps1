@@ -1,4 +1,4 @@
-﻿$destination = "C:\Users\JATIN\Desktop\Major_Project"
+$destination = "C:\Users\JATIN\Desktop\Major_Project"
 if (!(Test-Path -Path $destination)) {
     New-Item -ItemType Directory -Path $destination | Out-Null
 }
