@@ -100,8 +100,8 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     };
   }, [panOffset, zoom]);
 
-  // Handle Resize and Retina Scaling
-  const updateCanvasDimensions = useCallback(() => {
+  // Resizing clears both buffers. Repaint with the current room, theme and view.
+  const updateCanvasDimensions = React.useEffectEvent(() => {
     const container = containerRef.current;
     const baseCanvas = baseCanvasRef.current;
     const overlayCanvas = overlayCanvasRef.current;
@@ -122,13 +122,14 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     overlayCanvas.style.height = `${height}px`;
 
     drawBaseCanvas();
-  }, []);
+  });
 
   useEffect(() => {
-    updateCanvasDimensions();
-    window.addEventListener('resize', updateCanvasDimensions);
-    return () => window.removeEventListener('resize', updateCanvasDimensions);
-  }, [updateCanvasDimensions]);
+    const resize = () => updateCanvasDimensions();
+    resize();
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
 
   // 60 FPS Canvas Base Layer Renderer
   const drawBaseCanvas = useCallback(() => {
@@ -142,7 +143,7 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     // Apply Background depending on Theme
-    const bgColor = theme === 'white' ? '#ffffff' : theme === 'chalkboard' ? '#064e3b' : '#020617';
+    const bgColor = theme === 'white' ? '#ffffff' : theme === 'chalkboard' ? '#064e3b' : '#090f1e';
     ctx.fillStyle = bgColor;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -208,7 +209,7 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
       ? 'rgba(0, 0, 0, 0.06)'
       : currentTheme === 'chalkboard'
       ? 'rgba(255, 255, 255, 0.07)'
-      : 'rgba(255, 255, 255, 0.04)';
+      : 'rgba(159, 187, 230, 0.075)';
 
     ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1 / z;
@@ -379,6 +380,8 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
 
     // Text Placement
     if (activeTool === 'text') {
+      // Keep the subsequent mouse event from blurring the newly mounted editor.
+      e.preventDefault();
       setEditingElement({
         id: `text-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
         x: canvasPt.x,
@@ -739,7 +742,7 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
     <div 
       ref={containerRef}
       onWheel={handleWheel}
-      className={`relative w-full h-[calc(100vh-3.5rem)] overflow-hidden select-none ${
+      className={`relative w-full h-full overflow-hidden select-none ${
         theme === 'white' ? 'bg-white' : theme === 'chalkboard' ? 'bg-[#064e3b]' : 'bg-slate-950'
       } ${
         isPanning ? 'cursor-grab active:cursor-grabbing' : activeTool === 'select' ? 'cursor-default' : 'cursor-crosshair'
@@ -764,16 +767,15 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
       {/* In-Place Text / Sticky Note Floating Editor */}
       {editingElement && (
         <div
-          className="absolute z-20 shadow-2xl"
+          className="absolute z-30 w-72 max-w-[calc(100%-16px)]"
           style={{
-            left: `${canvasToScreen(editingElement.x, editingElement.y).x}px`,
-            top: `${canvasToScreen(editingElement.x, editingElement.y).y}px`,
-            transform: `scale(${zoom})`,
-            transformOrigin: 'top left'
+            left: `clamp(8px, ${canvasToScreen(editingElement.x, editingElement.y).x}px, 100% - 18rem - 8px)`,
+            top: `clamp(8px, ${canvasToScreen(editingElement.x, editingElement.y).y}px, 100% - ${editingElement.isSticky ? 185 : 125}px)`
           }}
         >
           <textarea
             autoFocus
+            aria-label={editingElement.isSticky ? 'Edit note' : 'Board text'}
             rows={editingElement.isSticky ? 5 : 2}
             value={editingElement.text}
             onChange={(e) => setEditingElement({ ...editingElement, text: e.target.value })}
@@ -787,25 +789,25 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
             placeholder={editingElement.isSticky ? 'Type sticky note text...' : 'Type text here...'}
             className={`p-3 rounded-xl border border-sky-400 outline-none shadow-2xl font-sans resize-none ${
               editingElement.isSticky 
-                ? 'bg-amber-100 text-amber-950 text-sm w-44 font-medium' 
-                : 'bg-slate-900/95 text-white text-lg w-72'
+                ? 'bg-amber-100 text-amber-950 text-base w-full font-medium'
+                : 'bg-slate-900/95 text-white text-lg w-full'
             }`}
           />
           <div className="text-[10px] text-slate-400 font-mono mt-1 bg-slate-900/80 px-2 py-0.5 rounded inline-block">
-            Press Shift+Enter for new line • Click outside to save
+            Click or tap outside to save
           </div>
         </div>
       )}
 
       {/* Bottom-Right Zoom HUD Controls */}
-      <div className="fixed bottom-6 right-6 z-20 flex items-center gap-1.5 p-1 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl shadow-xl font-mono text-xs text-slate-300">
+      <div className="floating zoom controls" role="group" aria-label="View controls">
         <button
           onClick={() => {
             const newZ = Math.max(0.2, zoom - 0.2);
             setZoom(newZ);
           }}
+          aria-label="Zoom Out"
           title="Zoom Out"
-          className="p-1.5 rounded hover:bg-slate-800 hover:text-white cursor-pointer"
         >
           <ZoomOut className="w-4 h-4" />
         </button>
@@ -814,8 +816,8 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
             setZoom(1.0);
             setPanOffset({ x: 0, y: 0 });
           }}
+          aria-label="Reset View (100%)"
           title="Reset View (100%)"
-          className="px-2 py-1 rounded hover:bg-slate-800 text-[11px] font-bold text-slate-200 cursor-pointer"
         >
           {Math.round(zoom * 100)}%
         </button>
@@ -824,17 +826,18 @@ export const CanvasBoard: React.FC<CanvasBoardProps> = ({
             const newZ = Math.min(4.0, zoom + 0.2);
             setZoom(newZ);
           }}
+          aria-label="Zoom In"
           title="Zoom In"
-          className="p-1.5 rounded hover:bg-slate-800 hover:text-white cursor-pointer"
         >
           <ZoomIn className="w-4 h-4" />
         </button>
+        <span className="rule" />
         <button
           onClick={() => {
             setPanOffset({ x: 0, y: 0 });
           }}
+          aria-label="Center Canvas"
           title="Center Canvas"
-          className="p-1.5 rounded hover:bg-slate-800 hover:text-white border-l border-slate-700 ml-0.5 cursor-pointer"
         >
           <Maximize2 className="w-3.5 h-3.5" />
         </button>

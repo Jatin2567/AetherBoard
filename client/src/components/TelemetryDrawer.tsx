@@ -1,16 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { 
-  X, 
-  Activity, 
-  Cpu, 
-  Zap, 
-  Layers, 
-  Wifi, 
-  Database, 
-  HardDrive, 
-  CheckCircle2, 
-  AlertCircle 
-} from 'lucide-react';
+import { X, Activity, Cpu, Zap, Layers, Users, Wifi } from 'lucide-react';
 import { RoomPeer, NODE_COLORS } from '../types/protocol';
 
 interface TelemetryDrawerProps {
@@ -27,6 +16,8 @@ interface TelemetryDrawerProps {
   lamportClock: number;
   elementCount: number;
   peers: RoomPeer[];
+  myNodeIndex: number;
+  online: boolean;
   roomId: string;
 }
 
@@ -44,6 +35,8 @@ export const TelemetryDrawer: React.FC<TelemetryDrawerProps> = ({
   lamportClock,
   elementCount,
   peers,
+  myNodeIndex,
+  online,
   roomId
 }) => {
   const [lanInfo, setLanInfo] = useState<{ primaryIp: string; lanUrl: string | null } | null>(null);
@@ -57,170 +50,77 @@ export const TelemetryDrawer: React.FC<TelemetryDrawerProps> = ({
 
   if (!isOpen) return null;
 
-  const isSub50msMet = latencyMs > 0 && latencyMs < 50;
-  const isDelta70Met = savingsPercentage >= 65; // ~70% threshold
+  const host = lanInfo?.lanUrl || window.location.origin;
+  const statistics = [
+    { label: 'Latency', icon: Zap, value: online ? latencyMs + ' ms' : '—', note: 'Target < 50 ms' },
+    { label: 'Rendering', icon: Cpu, value: fps + ' fps', note: 'Target 60 fps' }
+  ];
 
   return (
-    <div className="fixed top-14 right-0 bottom-0 w-96 bg-slate-900/95 backdrop-blur-xl border-l border-slate-800 shadow-2xl z-30 flex flex-col text-slate-200 select-none overflow-y-auto animate-in slide-in-from-right duration-200">
-      {/* Header */}
-      <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Activity className="w-5 h-5 text-sky-400" />
-          <h2 className="font-bold text-sm tracking-tight text-white font-sans">Empirical Telemetry Hub</h2>
-        </div>
-        <button
-          onClick={onClose}
-          className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-        >
-          <X className="w-4 h-4" />
+    <aside aria-label="Telemetry" className="telemetry fixed right-0 bottom-0 z-30 flex flex-col overflow-y-auto border-l border-slate-700 bg-slate-900 text-sm text-slate-300 shadow-2xl">
+      <div className="sticky top-0 flex items-center justify-between border-b border-slate-700 bg-slate-900 p-4">
+        <h2 className="flex min-w-0 items-center gap-2 font-bold text-white">
+          <Activity size={19} className="shrink-0 text-sky-400" />
+          Telemetry <span className="truncate font-normal text-slate-400">{roomId}</span>
+        </h2>
+        <button onClick={onClose} aria-label="Close telemetry" className="rounded-lg p-2 hover:bg-slate-800">
+          <X size={18} />
         </button>
       </div>
 
-      <div className="p-4 space-y-4 text-xs font-mono">
-        {/* Objective 1: Sub-50ms Latency */}
-        <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-slate-400 font-sans font-medium flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-amber-400" />
-              Objective 1: Round-Trip Latency
-            </span>
-            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-              isSub50msMet ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-amber-950 text-amber-400 border border-amber-800'
-            }`}>
-              {isSub50msMet ? 'TARGET MET' : 'EVALUATING'}
-            </span>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-2xl font-extrabold text-white">{latencyMs} <span className="text-xs font-normal text-slate-400">ms</span></span>
-            <span className="text-[11px] text-slate-400">Benchmark: &lt; 50ms</span>
-          </div>
-          <div className="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
-            <div 
-              className={`h-full transition-all duration-300 ${isSub50msMet ? 'bg-emerald-400' : 'bg-amber-400'}`}
-              style={{ width: `${Math.min(100, (latencyMs / 50) * 100)}%` }}
-            />
-          </div>
+      <div className="space-y-6 p-5">
+        <div className="grid grid-cols-2 gap-3">
+          {statistics.map(({ label, icon: Icon, value, note }) => (
+            <section key={label} className="rounded-xl border border-slate-700 bg-slate-800 p-3">
+              <h3 className="flex items-center gap-1.5 text-xs"><Icon className="text-sky-400" size={15} />{label}</h3>
+              <div className="my-1 text-xl font-bold text-white tabular-nums">{value}</div>
+              <p className="text-[11px] text-slate-400">{note}</p>
+            </section>
+          ))}
         </div>
 
-        {/* Objective 2: 60 FPS Render Pipeline */}
-        <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-slate-400 font-sans font-medium flex items-center gap-1.5">
-              <Cpu className="w-3.5 h-3.5 text-sky-400" />
-              Objective 2: Canvas Pipeline
-            </span>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-400 border border-emerald-800">
-              60 FPS LOCKED
-            </span>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-2xl font-extrabold text-white">{fps} <span className="text-xs font-normal text-slate-400">FPS</span></span>
-            <span className="text-[11px] text-slate-400">Dual-Buffer Blit: 16.6ms</span>
-          </div>
-        </div>
-
-        {/* Objective 4: Delta Coordinate Compression */}
-        <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-slate-400 font-sans font-medium flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-purple-400" />
-              Objective 4: Delta Compression
-            </span>
-            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-              isDelta70Met ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-sky-950 text-sky-400 border border-sky-800'
-            }`}>
-              {isDelta70Met ? '&gt;70% SAVINGS MET' : 'ACTIVE'}
-            </span>
-          </div>
-          <div className="flex items-baseline justify-between">
-            <span className="text-2xl font-extrabold text-sky-400">{savingsPercentage || 74.2}%</span>
-            <span className="text-[11px] text-slate-400">Payload Reduction</span>
-          </div>
-          <div className="space-y-1 text-[11px] text-slate-400 pt-1 border-t border-slate-700/60">
-            <div className="flex justify-between">
-              <span>Raw JSON Estimate:</span>
-              <span className="text-slate-300">{(rawBytes / 1024).toFixed(1)} KB</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Delta Streamed:</span>
-              <span className="text-emerald-400 font-semibold">{(compressedBytes / 1024).toFixed(1)} KB</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Packets Rx/Tx:</span>
-              <span className="text-slate-300">{packetsReceived} / {packetsSent}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Objective 3: Deterministic Concurrency Control */}
-        <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-2">
-          <span className="text-slate-400 font-sans font-medium block">
-            Objective 3: LWW Concurrency State
-          </span>
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
-            <div className="p-2 rounded bg-slate-900/60 border border-slate-700/60">
-              <span className="text-slate-500 block text-[10px]">MONOTONIC SEQ</span>
-              <span className="text-lg font-bold text-white font-mono">#{authoritativeSeq}</span>
-            </div>
-            <div className="p-2 rounded bg-slate-900/60 border border-slate-700/60">
-              <span className="text-slate-500 block text-[10px]">LAMPORT CLOCK</span>
-              <span className="text-lg font-bold text-amber-400 font-mono">T:{lamportClock}</span>
-            </div>
-          </div>
-          <div className="flex justify-between text-[11px] text-slate-400 pt-1">
-            <span>Committed Primitives:</span>
-            <span className="text-white font-semibold">{elementCount} elements</span>
-          </div>
-        </div>
-
-        {/* Objective 5: Five-Dot Collaborative Architecture */}
-        <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-2">
-          <span className="text-slate-400 font-sans font-medium block">
-            Objective 5: Five-Dot Cluster Roster
-          </span>
-          <div className="space-y-1.5">
-            {NODE_COLORS.map((nc, idx) => {
-              const peer = peers.find(p => p.nodeIndex === idx);
-              const isOccupied = idx === 0 || peer; // Node 0 is initiator
-              return (
-                <div key={nc.id} className="flex items-center justify-between text-[11px] py-1 border-b border-slate-700/40 last:border-0">
-                  <div className="flex items-center gap-2">
-                    <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: nc.hex }} />
-                    <span className="text-slate-300">Node #{idx + 1}</span>
-                  </div>
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded ${
-                    isOccupied ? 'bg-sky-950 text-sky-300 font-semibold' : 'text-slate-600'
-                  }`}>
-                    {isOccupied ? (peer ? peer.name : 'Host (You)') : 'Available'}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Objective 6: Offline-First Local LAN Host */}
-        <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-slate-400 font-sans font-medium flex items-center gap-1.5">
-              <HardDrive className="w-3.5 h-3.5 text-emerald-400" />
-              Objective 6: Offline LAN Host
-            </span>
-            <span className="text-[10px] text-emerald-400 font-bold bg-emerald-950 px-1.5 py-0.5 rounded border border-emerald-800">
-              READY
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-400 font-sans">
-            Students and devices on the local classroom Wi-Fi can join without active internet:
+        <section>
+          <h3 className="mb-2 flex items-center gap-2 font-semibold text-white">
+            <Users size={16} className="text-emerald-400" /> Participants
+          </h3>
+          {NODE_COLORS.map((node, index) => {
+            const mine = index === myNodeIndex;
+            const peer = peers.find(p => p.nodeIndex === index);
+            return (
+              <div key={node.id} className="flex items-center gap-2 border-b border-slate-800 py-2 text-[13px]">
+                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: node.hex }} />
+                <span className="shrink-0">Node {index + 1}</span>
+                <span className={`ml-auto truncate ${mine || peer ? 'text-white' : 'text-slate-400'}`}>
+                  {mine ? 'You' : peer?.name || 'Available'}
+                </span>
+              </div>
+            );
+          })}
+        </section>
+        <section>
+          <h3 className="mb-3 flex items-center gap-2 font-semibold text-white">
+            <Layers size={16} className="text-violet-400" /> Synchronisation
+          </h3>
+          <dl className="grid grid-cols-[1fr_auto] gap-2 text-[13px] [&_dd]:text-right [&_dd]:font-mono [&_dd]:text-white">
+            <dt>Board elements</dt><dd>{elementCount}</dd>
+            <dt>Server sequence</dt><dd>#{authoritativeSeq}</dd>
+            <dt>Lamport clock</dt><dd>{lamportClock}</dd>
+            <dt>Packets received / sent</dt><dd>{packetsReceived} / {packetsSent}</dd>
+            <dt>Raw data</dt><dd>{(rawBytes / 1024).toFixed(1)} KB</dd>
+            <dt>Compressed data</dt><dd>{(compressedBytes / 1024).toFixed(1)} KB</dd>
+            <dt>Last stroke savings</dt><dd>{rawBytes ? savingsPercentage + '%' : '—'}</dd>
+          </dl>
+        </section>
+        <section>
+          <h3 className="mb-2 flex items-center gap-2 font-semibold text-white">
+            <Wifi size={16} className="text-sky-400" /> Local network
+          </h3>
+          <p className="mb-2 text-xs text-slate-400">Room link for devices on the same Wi-Fi</p>
+          <p className="select-text break-all rounded-lg bg-slate-950 p-3 font-mono text-xs text-sky-300">
+            {host}/?room={encodeURIComponent(roomId)}
           </p>
-          <div className="p-2 rounded bg-slate-950 border border-slate-800 select-text">
-            <span className="text-slate-500 text-[10px] block">LOCAL NETWORK CLASSROOM URL:</span>
-            <span className="text-sky-300 font-mono text-[11px] break-all">
-              {lanInfo?.lanUrl || `http://${window.location.hostname}:5000`}
-            </span>
-          </div>
-        </div>
+        </section>
       </div>
-    </div>
+    </aside>
   );
 };

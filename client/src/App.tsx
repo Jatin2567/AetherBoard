@@ -11,6 +11,7 @@ import {
 } from './types/protocol';
 import { AetherSocketClient, ConnectionStatus } from './realtime/socketClient';
 import { saveLocalSnapshot, loadLocalSnapshot } from './realtime/indexedDB';
+import { Modal } from './components/Modal';
 import { Header } from './components/Header';
 import { Toolbar } from './components/Toolbar';
 import { PropertyBar } from './components/PropertyBar';
@@ -121,9 +122,9 @@ export const App: React.FC = () => {
       onConnectionChange: (status) => {
         setConnectionStatus(status);
         if (status === 'connected') {
-          addToast('WebSocket Connected', `Joined room ${roomId} (Sub-50ms Gateway active)`, 'success');
+          addToast('Connected', `Joined ${roomId}`, 'success');
         } else if (status === 'offline') {
-          addToast('Offline Mode Active', 'Operating via local IndexedDB cache', 'warning');
+          addToast('Working offline', 'Changes are stored on this device.', 'warning');
         }
       },
       onSyncRoom: (snapshot, activePeers, nodeIndex, nodeColor, role) => {
@@ -338,15 +339,14 @@ export const App: React.FC = () => {
     window.history.pushState({}, '', url.toString());
   };
 
+  if (isLobbyOpen) {
+    return <LobbyModal onJoinRoom={handleJoinFromLobby} initialRoomId={roomId} />;
+  }
+
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-slate-950 font-sans select-none">
+    <div className="board-shell">
       {/* Toast Notifications */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-
-      {/* Lobby Modal */}
-      {isLobbyOpen && (
-        <LobbyModal onJoinRoom={handleJoinFromLobby} initialRoomId={roomId} />
-      )}
 
       {/* Top Header Bar */}
       <Header
@@ -371,12 +371,12 @@ export const App: React.FC = () => {
       />
 
       {/* Main Interactive Stage */}
-      <div className="relative flex-1 w-full h-full overflow-hidden">
+      <div className="relative min-h-0 flex-1 overflow-hidden">
         {/* Floating Tool Dock */}
-        <Toolbar 
-          activeTool={activeTool} 
-          onSelectTool={setActiveTool} 
-          isReadOnly={myRole === 'viewer'} 
+        <Toolbar
+          activeTool={myRole === 'viewer' && activeTool !== 'laser' ? 'select' : activeTool}
+          onSelectTool={setActiveTool}
+          isReadOnly={myRole === 'viewer'}
         />
 
         {/* Floating Properties Palette */}
@@ -440,6 +440,8 @@ export const App: React.FC = () => {
           lamportClock={lamportClock}
           elementCount={elements.filter(e => !e.isDeleted).length}
           peers={peers}
+          myNodeIndex={myNodeIndex}
+          online={connectionStatus === 'connected'}
           roomId={roomId}
         />
       </div>
@@ -461,28 +463,26 @@ export const App: React.FC = () => {
 
       {/* Clear Canvas Confirmation Dialog */}
       {isClearModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm bg-slate-900 border border-slate-700/80 rounded-2xl p-6 shadow-2xl text-slate-100">
-            <h3 className="text-base font-bold text-white mb-2">Clear Entire Canvas?</h3>
-            <p className="text-xs text-slate-400 mb-5">
-              This will erase all drawing elements, shapes, and sticky notes for everyone in room <span className="font-mono text-sky-400 font-bold">{roomId}</span>. This action cannot be undone.
-            </p>
-            <div className="flex justify-end gap-2 text-xs font-semibold">
-              <button
-                onClick={() => setIsClearModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmClear}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/20 transition-colors cursor-pointer"
-              >
-                Clear Canvas
-              </button>
-            </div>
+        <Modal label="Clear board" onClose={() => setIsClearModalOpen(false)}>
+          <h3 className="text-base font-bold text-white mb-2">Clear this board?</h3>
+          <p className="text-sm leading-6 text-slate-300 mb-5">
+            This removes every drawing, shape and note for everyone in <span className="font-mono text-sky-400 font-bold">{roomId}</span>. This action cannot be undone.
+          </p>
+          <div className="flex justify-end gap-2 text-xs font-semibold">
+            <button
+              onClick={() => setIsClearModalOpen(false)}
+              className="px-4 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleConfirmClear}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-600/20 transition-colors cursor-pointer"
+            >
+              Clear board
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );
